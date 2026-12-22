@@ -1,0 +1,26 @@
+{
+  "name": "youtube-api-project",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "nodemon index.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/atulanand-07/Youtube-api-backend-project.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/atulanand-07/Youtube-api-backend-project/issues"
+  },
+  "homepage": "https://github.com/atulanand-07/Youtube-api-backend-project#readme",
+  "description": "",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
+  }
+}
