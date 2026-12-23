@@ -1,7 +1,6 @@
-import express, { Router } from "express";
+import express from "express";
 import mongoose from "mongoose";
 
-import User from "../models/user.model.js";
 import Video from "../models/video.model.js";
 import cloudinary from "../config/cloudinary.js";
 import { checkAuth } from "../middleware/auth.middleware.js";
@@ -12,7 +11,7 @@ const router = express.Router();
 router.post("/upload", checkAuth, async (req, res) => {
   try {
     const { title, description, category, tags } = req.body;
-    if (!req.files || !req.files.video || req.files.thumbnail) {
+    if (!req.files?.video || !req.files?.thumbnail) {
       return res.status(400).json({
         error: "Video and Thumbnail are required.",
       });
@@ -77,13 +76,13 @@ router.put("/update/:id", checkAuth, async (req, res) => {
         return res.status(403).json({error:"unauthorized"})
     }
 
+    let previousThumbnailId;
     if(req.files && req.files.thumbnail){
-        await cloudinary.uploader.destroy(video.thumbnailId)
-
         const thumbnailUpload = await cloudinary.uploader.upload(req.files.thumbnail.tempFilePath, {
-            folder: "thumbnail"
+            folder: "thumbnails"
         })
 
+        previousThumbnailId = video.thumbnailId;
         video.thumbnailUrl = thumbnailUpload.secure_url;
         video.thumbnailId = thumbnailUpload.public_id
     }
@@ -95,6 +94,13 @@ router.put("/update/:id", checkAuth, async (req, res) => {
     video.tags = tags ? tags.split(",") : video.tags;
 
     await video.save();
+    if (previousThumbnailId) {
+      try {
+        await cloudinary.uploader.destroy(previousThumbnailId);
+      } catch (cleanupError) {
+        console.error("Failed to remove previous thumbnail:", cleanupError);
+      }
+    }
     res.status(200).json({ message: "Video updated successfully", video });
 
   } catch (error) {

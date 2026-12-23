@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 
-export const checkAuth = async(req, res) => {
+export const checkAuth = (req, res, next) => {
     try {
         const token = req.headers.authorization?.split(" ")[1]
 
@@ -12,13 +12,11 @@ export const checkAuth = async(req, res) => {
         const decodedUser = jwt.verify(token, process.env.JWT_TOKEN);
 
         req.user = decodedUser;
+        req.user_id = decodedUser._id;
         next();
 
     } catch (error) {
         console.log(error);
-        res.status(500).json({
-            error: "Something Went Wrong!",
-            message: error.message
-        })
+        return res.status(401).json({ error: "Invalid or expired token" });
     }
 }
