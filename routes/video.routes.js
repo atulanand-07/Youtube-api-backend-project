@@ -62,6 +62,7 @@ router.post("/upload", checkAuth, async (req, res) => {
 
 // Update Video (no video change, only metadata and thumbnail change)
 router.put("/update/:id", checkAuth, async (req, res) => {
+  let uploadedThumbnailId;
   try {
     const {title, description, category, tags} = req.body;
     const videoId = req.params.id;
@@ -82,18 +83,20 @@ router.put("/update/:id", checkAuth, async (req, res) => {
             folder: "thumbnails"
         })
 
+        uploadedThumbnailId = thumbnailUpload.public_id;
         previousThumbnailId = video.thumbnailId;
         video.thumbnailUrl = thumbnailUpload.secure_url;
         video.thumbnailId = thumbnailUpload.public_id
     }
 
     // Update Fields
-    video.title = title || video.title;
-    video.description = description || video.description;
-    video.category = category || video.category;
+    if (title !== undefined) video.title = title;
+    if (description !== undefined) video.description = description;
+    if (category !== undefined) video.category = category;
     video.tags = tags ? tags.split(",") : video.tags;
 
     await video.save();
+    uploadedThumbnailId = undefined;
     if (previousThumbnailId) {
       try {
         await cloudinary.uploader.destroy(previousThumbnailId);
@@ -104,6 +107,13 @@ router.put("/update/:id", checkAuth, async (req, res) => {
     res.status(200).json({ message: "Video updated successfully", video });
 
   } catch (error) {
+    if (uploadedThumbnailId) {
+      try {
+        await cloudinary.uploader.destroy(uploadedThumbnailId);
+      } catch (cleanupError) {
+        console.error("Failed to remove replacement thumbnail:", cleanupError);
+      }
+    }
     console.log(error);
     res
       .status(500)
@@ -128,6 +138,8 @@ router.delete("/delete/:id", checkAuth, async(req, res) => {
         // Delete from cloudinary
         await cloudinary.uploader.destroy(video.videoId, {resource_type:"video"});
         await cloudinary.uploader.destroy(video.thumbnailId);
+
+        await Video.findByIdAndDelete(videoId);
 
         res.status(200).json({message:"Video deleted successfully"})
 
@@ -158,7 +170,7 @@ router.get("/all", async (req, res) => {
 // My Videos
 router.get("/my-videos" , checkAuth , async (req , res)=>{
   try {
-    const videos = await Video.find({user_id:req.user._id}).sort({createdAt:-1});
+    const videos = await Video.find({user_id:req.user_id}).sort({createdAt:-1});
     res.status(200).json(videos)
   } catch (error) {
     console.log(error);
@@ -224,6 +236,10 @@ router.post("/like", checkAuth, async (req, res) => {
             $addToSet:{likedBy:req.user._id},
             $pull:{disLikedBy:req.user._id}
         })
+
+        if (!video) {
+          return res.status(404).json({ error: "Video not found" });
+        }
 
         res.status(200).json({message:"Liked the video", video})
     } catch (error) {

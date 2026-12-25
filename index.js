@@ -27,7 +27,8 @@ app.use("/api/v1/user", userRoutes)
 app.use("/api/v1/video", videoRoutes)
 
 
-app.listen(process.env.PORT, ()=>{
-    console.log(`Server is running at http://localhost:${process.env.PORT}`);
+const port = Number(process.env.PORT) || 8000;
+app.listen(port, ()=>{
+    console.log(`Server is running at http://localhost:${port}`);
     
 })

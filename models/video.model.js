@@ -49,24 +49,24 @@ const videoSchema = new mongoose.Schema(
         trim: true,
       },
     ],
-    likedBy: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
-    disLikedBy: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
-    viewedBy: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    likedBy: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }], default: [] },
+    disLikedBy: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }], default: [] },
+    viewedBy: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }], default: [] },
   },
   { timestamps: true }
 );
 
 // Virtual fields for likes, dislikes, and views
 videoSchema.virtual("likes").get(function () {
-  return this.likedBy.length;
+  return this.likedBy?.length ?? 0;
 });
 
 videoSchema.virtual("dislikes").get(function () {
-  return this.disLikedBy.length;
+  return this.disLikedBy?.length ?? 0;
 });
 
 videoSchema.virtual("views").get(function () {
-  return this.viewedBy.length;
+  return this.viewedBy?.length ?? 0;
 });
 
 // Ensure virtual fields are included in JSON output
