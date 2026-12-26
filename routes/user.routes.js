@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 
 import User from "../models/user.model.js";
 import cloudinary from "../config/cloudinary.js";
+import { checkAuth } from "../middleware/auth.middleware.js";
 
 const router = express.Router();
 
@@ -93,5 +94,82 @@ router.post("/login", async (req, res) => {
     });
   }
 });
+
+
+router.put("/update-profile", checkAuth, async (req, res) => {
+  let uploadedLogoId;
+  try {
+    const {channelName, phone} = req.body;
+
+    // Make sure the authenticated user still exists.
+    const existingUser = await User.findById(req.user._id);
+    if (!existingUser) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    // Only include fields the client sent, so omitted values stay unchanged.
+    const updatedData = {};
+    if (channelName !== undefined) updatedData.channelName = channelName;
+    if (phone !== undefined) updatedData.phone = phone;
+
+    // Upload a replacement logo when one was included in the request.
+    if(req.files && req.files.logoUrl){
+      const uploadedImage = await cloudinary.uploader.upload(req.files.logoUrl.tempFilePath);
+      uploadedLogoId = uploadedImage.public_id;
+      updatedData.logoUrl = uploadedImage.secure_url;
+      updatedData.logoId = uploadedImage.public_id;
+    }
+
+    // Save changes and enforce the model's validation rules.
+    const updatedUser = await User.findByIdAndUpdate(req.user._id, updatedData, {
+      new: true,
+      runValidators: true,
+    });
+
+    if (!updatedUser) {
+      if (uploadedLogoId) {
+        await cloudinary.uploader.destroy(uploadedLogoId);
+        uploadedLogoId = undefined;
+      }
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    // Remove the old logo after the database update succeeds.
+    if (uploadedLogoId) {
+      const previousLogoId = existingUser.logoId;
+      uploadedLogoId = undefined;
+      if (previousLogoId) {
+        try {
+          await cloudinary.uploader.destroy(previousLogoId);
+        } catch (cleanupError) {
+          console.error("Failed to remove previous profile logo:", cleanupError);
+        }
+      }
+    }
+
+    // Keep the password out of the response.
+    const safeUser = updatedUser.toObject();
+    delete safeUser.password;
+    res.status(200).json({
+      message: "Profile updated successfully.",
+      updatedUser: safeUser
+    });
+
+  } catch (error) {
+    // If saving failed after an upload, remove the unused new logo.
+    if (uploadedLogoId) {
+      try {
+        await cloudinary.uploader.destroy(uploadedLogoId);
+      } catch (cleanupError) {
+        console.error("Failed to remove uploaded profile logo:", cleanupError);
+      }
+    }
+    console.log(error);
+    res.status(500).json({
+      error: "Something went wrong",
+      message: error.message
+    });
+  }
+})
 
 export default router;
