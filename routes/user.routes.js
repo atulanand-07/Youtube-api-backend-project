@@ -172,4 +172,52 @@ router.put("/update-profile", checkAuth, async (req, res) => {
   }
 })
 
+
+router.post("/subscribe", checkAuth, async (req, res) => {
+  try {
+    const { channelId } = req.body;
+
+    if (!mongoose.isValidObjectId(channelId)) {
+      return res.status(400).json({ error: "A valid channelId is required" });
+    }
+
+    if (new mongoose.Types.ObjectId(channelId).equals(req.user_id)) {
+      return res.status(400).json({ error: "You cannot subscribe to your own channel" });
+    }
+
+    // Confirm the channel exists before recording the subscription.
+    const channel = await User.findById(channelId);
+    if (!channel) {
+      return res.status(404).json({ error: "Channel not found" });
+    }
+
+    // Add only once so repeated requests do not inflate the subscriber count.
+    const subscriberUpdate = await User.updateOne(
+      {
+        _id: req.user_id,
+        subscribedChannels: { $ne: channel._id },
+      },
+      { $addToSet: { subscribedChannels: channel._id } },
+    );
+
+    if (subscriberUpdate.modifiedCount > 0) {
+      await User.updateOne({ _id: channel._id }, { $inc: { subscribers: 1 } });
+      return res.status(200).json({ message: "Subscribed successfully" });
+    }
+
+    const subscriberExists = await User.exists({ _id: req.user_id });
+    if (!subscriberExists) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    return res.status(200).json({ message: "Already subscribed to this channel" });
+  } catch (error) {
+    console.error("Subscribe Error:", error);
+    res.status(500).json({
+      error: "Something went wrong",
+      message: error.message,
+    });
+  }
+});
+
 export default router;
